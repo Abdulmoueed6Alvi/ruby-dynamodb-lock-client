@@ -274,13 +274,24 @@ class ClientTest < Minitest::Test
     assert_equal 30.times.map { |i| "k#{i}" }.sort, a.get_all_locks_from_dynamodb.map(&:partition_key).sort
   end
 
+  # Queue#pop(timeout:) only exists from Ruby 3.2, and the gem supports 3.0.
+  def pop_within(queue, seconds)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
+    loop do
+      return queue.pop(true) unless queue.empty?
+      return nil if Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
+
+      sleep 0.01
+    end
+  end
+
   def test_session_monitor
     table!
     fired = Queue.new
     a = client("a", lease_duration: 1.0, heartbeat_period: 0.1, create_heartbeat_background_thread: false)
     lock = a.acquire_lock("job", safe_time_without_heartbeat: 0.3, session_monitor_callback: -> { fired << true })
     refute lock.about_to_expire?
-    assert fired.pop(timeout: 2)
+    assert pop_within(fired, 2)
     assert lock.about_to_expire?
     assert_raises(ArgumentError) { a.acquire_lock("x", safe_time_without_heartbeat: 0.05, session_monitor_callback: -> {}) }
     assert_raises(ArgumentError) { a.acquire_lock("x", safe_time_without_heartbeat: 2, session_monitor_callback: -> {}) }
@@ -294,7 +305,7 @@ class ClientTest < Minitest::Test
     a = client("a", lease_duration: 1.0, heartbeat_period: 0.1, create_heartbeat_background_thread: false)
     lock = a.acquire_lock("job", safe_time_without_heartbeat: 0.3, session_monitor_callback: -> { fired << true })
     a.release_lock(lock)
-    assert_nil fired.pop(timeout: 0.5)
+    assert_nil pop_within(fired, 0.5)
   end
 
   def test_close_releases_held_locks

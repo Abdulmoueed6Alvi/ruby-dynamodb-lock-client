@@ -1,0 +1,8 @@
+/.bundle/
+/vendor/
+/pkg/
+*.gem
+Gemfile.lock
+/test/java/build/
+/test/java/classpath.txt
+/test/java/target/

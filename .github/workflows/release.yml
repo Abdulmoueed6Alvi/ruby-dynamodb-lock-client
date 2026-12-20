@@ -24,3 +24,6 @@ jobs:
           ruby-version: "3.3"
           bundler-cache: true
       - uses: rubygems/release-gem@v1
+        with:
+          # RubyGems.org account that owns the gem (needed for the first push)
+          owner: "258845"
